@@ -120,7 +120,7 @@ qwen3-embedding endpoints (app resources), and `USE SCHEMA, SELECT, READ VOLUME,
 
 &copy; 2026 Databricks, Inc. All rights reserved. The source in this repository is provided subject to the
 Databricks License [https://databricks.com/db-license-source]. All included or referenced third party libraries,
-models and sample data are subject to the licenses set forth below. Sample data is not included in this repository;
+models and sample data are subject to the licenses set forth below and in `NOTICE.md`. Sample data is not included in this repository;
 see `DATA_SOURCES.md` for where each file comes from, its license and the attribution it requires.
 
 | library | description | license | source |
@@ -128,11 +128,13 @@ see `DATA_SOURCES.md` for where each file comes from, its license and the attrib
 | fastapi | Web app backend | MIT | https://pypi.org/project/fastapi/ |
 | uvicorn | ASGI server for the web app | BSD-3-Clause | https://pypi.org/project/uvicorn/ |
 | python-multipart | File uploads on the Real-time API page | Apache 2.0 | https://pypi.org/project/python-multipart/ |
+| pydantic | Request models in the web app backend | MIT | https://pypi.org/project/pydantic/ |
 | databricks-sdk | Workspace, SQL and serving API calls | Apache 2.0 | https://pypi.org/project/databricks-sdk/ |
 | requests | REST calls in the real-time notebooks and app | Apache 2.0 | https://pypi.org/project/requests/ |
 | numpy | Vector math (embeddings) | BSD-3-Clause | https://pypi.org/project/numpy/ |
 | pandas | Notebook data handling and pyfunc models | BSD-3-Clause | https://pypi.org/project/pandas/ |
 | mlflow | Log and register the CLIP / CLAP / Whisper models | Apache 2.0 | https://pypi.org/project/mlflow/ |
+| setuptools | Build pin for the CLIP serving environment | MIT | https://pypi.org/project/setuptools/ |
 | torch, torchvision | Model inference in the serving endpoints | BSD-3-Clause | https://pypi.org/project/torch/ |
 | transformers | Load CLIP, CLAP and Whisper | Apache 2.0 | https://pypi.org/project/transformers/ |
 | pillow | Image handling (CLIP, video frames) | MIT-CMU (HPND) | https://pypi.org/project/pillow/ |
@@ -143,6 +145,7 @@ see `DATA_SOURCES.md` for where each file comes from, its license and the attrib
 | react-router-dom | Web app routing | MIT | https://www.npmjs.com/package/react-router-dom |
 | vite, @vitejs/plugin-react | UI build tooling (dev only) | MIT | https://www.npmjs.com/package/vite |
 | typescript | UI type checking (dev only) | Apache 2.0 | https://www.npmjs.com/package/typescript |
+| @types/react, @types/react-dom | UI type definitions (dev only) | MIT | https://www.npmjs.com/package/@types/react |
 | DM Sans, DM Mono | UI fonts, loaded from Google Fonts | SIL OFL 1.1 | https://fonts.google.com/specimen/DM+Sans |
 
 | model | description | license | source |
