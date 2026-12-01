@@ -1,0 +1,13 @@
+# local / editor
+.DS_Store
+.venv/
+.vscode/
+.databricks/
+__pycache__/
+*.pyc
+.env
+# web app build output (deploy.sh regenerates these)
+webapp/frontend/node_modules/
+webapp/frontend/tsconfig.tsbuildinfo
+webapp/backend/static/
+webapp/backend/notebooks/

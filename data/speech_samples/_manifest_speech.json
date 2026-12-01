@@ -1,0 +1,22 @@
+[
+ {"file": "ami_meeting_es2002a.wav", "title": "AMI meeting ES2002a (excerpt)", "language": "en", "kind": "meeting, 4 speakers",
+  "source": "AMI Meeting Corpus, University of Edinburgh", "url": "https://groups.inf.ed.ac.uk/ami/corpus/",
+  "license": "CC-BY-4.0", "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "changes": "Mix-Headset audio, excerpt 1:30-4:30, resampled to 16 kHz mono"},
+ {"file": "ami_meeting_is1009a.wav", "title": "AMI meeting IS1009a (excerpt)", "language": "en", "kind": "meeting, 4 speakers",
+  "source": "AMI Meeting Corpus, University of Edinburgh", "url": "https://groups.inf.ed.ac.uk/ami/corpus/",
+  "license": "CC-BY-4.0", "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "changes": "Mix-Headset audio, excerpt 0:30-3:30, resampled to 16 kHz mono"},
+ {"file": "voa_american_inventions_television.wav", "title": "VOA Learning English: American Inventions: The Television", "language": "en", "kind": "narrated story",
+  "source": "VOA Learning English (Paul Thompson; adapted by John Russell), 2025-02-11", "url": "https://learningenglish.voanews.com/a/american-inventions-the-television-/7966519.html",
+  "license": "Public domain (VOA-produced)", "license_url": "https://learningenglish.voanews.com/p/6861.html",
+  "changes": "Full story, MP3 converted to 16 kHz mono WAV"},
+ {"file": "voa_wright_brothers_first_airplane.wav", "title": "VOA Learning English: Wilbur and Orville Wright: The First Airplane", "language": "en", "kind": "narrated story",
+  "source": "VOA Learning English (Rice Christiano), 2025-03-05", "url": "https://learningenglish.voanews.com/a/7998765.html",
+  "license": "Public domain (VOA-produced)", "license_url": "https://learningenglish.voanews.com/p/6861.html",
+  "changes": "Full story, MP3 converted to 16 kHz mono WAV"},
+ {"file": "librivox_es_la_zorra_y_las_uvas.wav", "title": "LibriVox: Las Fábulas de Esopo, vol. 01: La zorra y los racimos de uvas", "language": "es", "kind": "read fable (Spanish)",
+  "source": "LibriVox volunteer recording (archive.org fabulas_esopo_01_librivox)", "url": "https://archive.org/details/fabulas_esopo_01_librivox",
+  "license": "Public domain (LibriVox, USA)", "license_url": "https://librivox.org/pages/public-domain/",
+  "changes": "Track 012, MP3 converted to 16 kHz mono WAV"}
+]

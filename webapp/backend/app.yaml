@@ -1,0 +1,13 @@
+command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+
+env:
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: COOKBOOK_CATALOG
+    value: "main"   # your catalog
+  - name: COOKBOOK_SCHEMA
+    value: "unstructured_data"
+  # "Notebook example on GitHub" button: the repo's notebooks/ folder, ending in "/" (links to the recipe's folder).
+  # e.g. https://github.com/<org>/<repo>/tree/main/notebooks/   Empty = button hidden.
+  - name: COOKBOOK_GITHUB_NOTEBOOKS
+    value: "https://github.com/databricks-solutions/unstructured-cookbook/tree/main/notebooks/"
