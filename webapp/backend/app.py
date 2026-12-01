@@ -2,16 +2,18 @@
 import base64
 import json
 import mimetypes
+import posixpath
 import re
 import time
 import uuid
 from collections import OrderedDict
 from pathlib import Path
+from urllib.parse import unquote
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import dbx
 from recipes import BY_ID, CATALOG, CLAP, CLIP, FQ, GITHUB_NOTEBOOKS, RECIPES, SCHEMA, TEXT_EMBED, VOL, WHISPER
@@ -103,6 +105,13 @@ def get_recipe(rid: str):
     nb = notebook_dir(r["num"])
     return r | {"volume_path": f"{VOL}/{r['volume']}",
                 "notebook_url": GITHUB_NOTEBOOKS + nb if GITHUB_NOTEBOOKS and nb else None}
+
+
+@app.get("/api/notebooks/{num}")
+def notebook_link(num: str):
+    """GitHub link for a page that is not a recipe (07 REST API); same folder URL as the recipe pages."""
+    nb = notebook_dir(num)
+    return {"url": GITHUB_NOTEBOOKS + nb if GITHUB_NOTEBOOKS and nb else None}
 
 
 @app.get("/api/status")
@@ -247,9 +256,9 @@ def sound_labels(path: str):
 
 # ---------- search ----------
 class SearchIn(BaseModel):
-    query: str
+    query: str = Field(min_length=1, max_length=500)
     track: str = "ga"
-    k: int = 5
+    k: int = Field(default=5, ge=1, le=20)
 
 
 @app.post("/api/recipes/{rid}/search")
@@ -337,11 +346,25 @@ def _level_wav(data: bytes, target_dbfs: float) -> bytes:
     return out.getvalue()
 
 
+# Volumes the pages may show: each recipe's source files + the images ai_parse_document / OpenCV saved
+PUBLIC_VOLUMES = sorted({r["volume"] for r in RECIPES} | {"w2_images", "research_papers_images", "pptx_images", "video_frames"})
+
+
+def volume_path(path, volumes):
+    """Normalise a /Volumes path and allow it only inside the given volumes. Decodes until stable first, so
+    encoded dots (%2e%2e, %252e) cannot sneak past the check and be decoded later by the Files API."""
+    p = path.replace("dbfs:", "")
+    for _ in range(3):
+        p = unquote(p)
+    p = posixpath.normpath(p)
+    if "%" in p or "\\" in p or not any(p.startswith(f"{VOL}/{v}/") for v in volumes):
+        raise HTTPException(403, "path outside the cookbook volumes")
+    return p
+
+
 @app.get("/api/file")
 def get_file(path: str, request: Request):
-    path = path.replace("dbfs:", "")
-    if not path.startswith(VOL + "/") or ".." in path:
-        raise HTTPException(403, "path outside the cookbook volumes")
+    path = volume_path(path, PUBLIC_VOLUMES)
     if path.endswith(".wav") and (path.startswith(f"{VOL}/sound_effects/") or path.startswith(f"{VOL}/speech_samples/")):
         if path not in _leveled:                      # clips are < 10 MB; level once, keep in memory
             target = SOUND_DBFS if path.startswith(f"{VOL}/sound_effects/") else SPEECH_DBFS
@@ -366,21 +389,22 @@ def get_file(path: str, request: Request):
     return StreamingResponse(up.iter_content(256 * 1024), status_code=up.status_code, media_type=media, headers=headers)
 
 
-# ---------- real-time API ----------
+# ---------- AI Functions REST API (the four AI Functions with a REST endpoint, minus vector search) ----------
 _parsed: "OrderedDict[str, dict]" = OrderedDict()
 MAX_UPLOAD = 25 * 1024 * 1024
+AIF = "/api/2.0/ai-functions"
 
 
-@app.post("/api/realtime/parse")
-async def rt_parse(file: UploadFile = File(...)):
-    data = await file.read()
-    if len(data) > MAX_UPLOAD:
-        raise HTTPException(413, "max 25 MB in this demo")
-    mime = file.content_type or mimetypes.guess_type(file.filename or "")[0] or "application/pdf"
+def _parsed_or_404(pid):
+    parsed = _parsed.get(pid)
+    if parsed is None:
+        raise HTTPException(404, "parse result expired, parse the file again")
+    return parsed
+
+
+def _parse(content, how):
     t0 = time.time()
-    parsed = dbx.api("POST", "/api/2.0/ai-functions/ai-parse-document",
-                     {"content": f"data:{mime};base64,{base64.b64encode(data).decode()}", "options": {"version": "2.0"}},
-                     timeout=600)
+    parsed = dbx.api("POST", f"{AIF}/ai-parse-document", {"content": content, "options": {"version": "2.0"}}, timeout=600)
     seconds = round(time.time() - t0, 2)
     pid = uuid.uuid4().hex
     _parsed[pid] = parsed
@@ -390,49 +414,94 @@ async def rt_parse(file: UploadFile = File(...)):
     els = [{"id": e.get("id"), "type": e.get("type"),
             "text": clean(e.get("content") or e.get("description") or "", 300)} for e in doc.get("elements", [])]
     return {"parse_id": pid, "seconds": seconds, "pages": len(doc.get("pages", [])), "elements": els,
-            "errors": parsed.get("error_status"), "api": "POST /api/2.0/ai-functions/ai-parse-document"}
+            "errors": parsed.get("error_status"), "api": f"POST {AIF}/ai-parse-document ({how})"}
+
+
+class SampleIn(BaseModel):
+    path: str
+
+
+@app.post("/api/rest/parse-sample")
+def rest_parse_sample(body: SampleIn):
+    """Parse one of the W-2 samples straight from the volume: `content` takes a volume path, nothing is uploaded."""
+    return _parse(volume_path(body.path, [BY_ID["w2"]["volume"]]), "volume path")
+
+
+@app.post("/api/rest/parse")
+def rest_parse(file: UploadFile = File(...)):
+    data = file.file.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "max 25 MB in this demo")
+    mime = file.content_type or mimetypes.guess_type(file.filename or "")[0] or "application/pdf"
+    return _parse(f"data:{mime};base64,{base64.b64encode(data).decode()}", "inline base64")
 
 
 class ExtractIn(BaseModel):
-    parse_id: str
-    fields: list[str]
+    parse_id: str = Field(max_length=64)
+    fields: list[str] = Field(max_length=30)
 
 
-@app.post("/api/realtime/extract")
-def rt_extract(body: ExtractIn):
-    parsed = _parsed.get(body.parse_id)
-    if parsed is None:
-        raise HTTPException(404, "parse result expired, parse the file again")
-    fields = [f.strip() for f in body.fields if f.strip()][:30]
+@app.post("/api/rest/extract")
+def rest_extract(body: ExtractIn):
+    parsed = _parsed_or_404(body.parse_id)
+    fields = [f.strip()[:100] for f in body.fields if f.strip()]
     t0 = time.time()
-    out = dbx.api("POST", "/api/2.0/ai-functions/ai-extract",
+    out = dbx.api("POST", f"{AIF}/ai-extract",
                   {"content": parsed, "schema": fields,
                    "options": {"version": "2.1", "enable_confidence_scores": True}}, timeout=600)
-    return {"seconds": round(time.time() - t0, 2), "response": out.get("response"),
-            "api": "POST /api/2.0/ai-functions/ai-extract"}
+    return {"seconds": round(time.time() - t0, 2), "response": out.get("response"), "api": f"POST {AIF}/ai-extract"}
 
 
-@app.post("/api/realtime/transcribe")
-async def rt_transcribe(file: UploadFile = File(...), track: str = Form("beta")):
-    data = await file.read()
-    if len(data) > MAX_UPLOAD:
-        raise HTTPException(413, "max 25 MB in this demo")
+class ClassifyIn(BaseModel):
+    parse_id: str = Field(max_length=64)
+    labels: list[str] = Field(max_length=50)
+
+
+@app.post("/api/rest/classify")
+def rest_classify(body: ClassifyIn):
+    parsed = _parsed_or_404(body.parse_id)
+    labels = [l.strip()[:100] for l in body.labels if l.strip()]
+    if len(labels) < 2:
+        raise HTTPException(400, "give at least 2 labels")
     t0 = time.time()
-    if track == "beta":
-        ext = (file.filename or "clip.wav").rsplit(".", 1)[-1].lower()
-        up = f"{VOL}/api_batches/uploads/app_{uuid.uuid4().hex}.{ext}"
-        dbx.file_put(up, data)
-        _, rows = dbx.sql("SELECT to_json(ai_transcribe(content)) FROM read_files(:p, format => 'binaryFile')", {"p": up})
-        t = json.loads(rows[0][0])
-        segs = [{"start": s.get("start"), "end": s.get("end"), "speaker": s.get("speaker_id"), "text": s.get("text")}
-                for s in (t.get("response") or {}).get("segments", [])]
-        return {"seconds": round(time.time() - t0, 2), "segments": segs, "error": t.get("error_message"),
-                "duration_s": (t.get("response") or {}).get("duration_seconds"),
-                "api": "Files API PUT + SQL Statements API: ai_transcribe (Beta)"}
-    out = dbx.api("POST", f"/serving-endpoints/{WHISPER}/invocations",
-                  {"dataframe_records": [{"audio": base64.b64encode(data).decode()}]}, timeout=900)
-    return {"seconds": round(time.time() - t0, 2), "segments": [{"start": None, "end": None, "speaker": None,
-            "text": out["predictions"][0]}], "api": f"POST /serving-endpoints/{WHISPER}/invocations (GA)"}
+    out = dbx.api("POST", f"{AIF}/ai-classify",
+                  {"content": parsed, "labels": labels,
+                   "options": {"version": "2.1", "enable_confidence_scores": True}}, timeout=300)
+    return {"seconds": round(time.time() - t0, 2), "response": out.get("response"), "api": f"POST {AIF}/ai-classify"}
+
+
+# ai_decide: one question of each type, general enough for any document (shown on the page, sent by the server)
+DECIDE_QUESTIONS = {
+    "personal_data": {"type": "noul", "instructions": "Does the document contain personal data (names, IDs, addresses)?"},
+    "next_step": {"type": "choice", "instructions": "What should happen next with this document?",
+                  "criteria": {"file_it": "complete and clear: file it",
+                               "needs_review": "unclear or incomplete: a person should check it",
+                               "reject": "wrong document or unusable"}},
+    "readability": {"type": "score", "instructions": "How readable is the document?",
+                    "criteria": ["Hard to read", "Partly readable", "Clearly readable"]},
+}
+
+
+class DecideIn(BaseModel):
+    parse_id: str = Field(max_length=64)
+
+
+@app.get("/api/rest/decide-questions")
+def decide_questions():
+    return DECIDE_QUESTIONS
+
+
+@app.post("/api/rest/decide")
+def rest_decide(body: DecideIn):
+    parsed = _parsed_or_404(body.parse_id)
+    # option version 1.0 takes plain text (2.0, with typed state blocks, is not enabled in this workspace yet).
+    # Text + questions must fit in 32 KiB of UTF-8, so cut by bytes, not characters.
+    text = "\n".join(e.get("content") or e.get("description") or "" for e in (parsed.get("document") or {}).get("elements", []))
+    t0 = time.time()
+    out = dbx.api("POST", f"{AIF}/ai-decide",
+                  {"state": text.encode()[:24000].decode(errors="ignore"), "questions": DECIDE_QUESTIONS, "options": {"version": "1.0"}}, timeout=300)
+    return {"seconds": round(time.time() - t0, 2), "answers": (out.get("response") or {}).get("answers"),
+            "api": f"POST {AIF}/ai-decide"}
 
 
 # ---------- React build ----------
@@ -444,8 +513,8 @@ if (STATIC / "assets").exists():
 def spa(full_path: str):
     if full_path.startswith("api/"):
         raise HTTPException(404)
-    f = STATIC / full_path
-    if full_path and f.is_file():
+    f = (STATIC / full_path).resolve()
+    if full_path and f.is_file() and f.is_relative_to(STATIC.resolve()):   # never serve files outside static/
         return FileResponse(f)
     index = STATIC / "index.html"
     return FileResponse(index) if index.exists() else JSONResponse({"detail": "frontend not built"}, 404)

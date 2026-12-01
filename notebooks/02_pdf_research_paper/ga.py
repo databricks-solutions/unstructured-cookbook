@@ -29,7 +29,6 @@ display(dbutils.fs.ls(SRC))
 
 # MAGIC %md
 # MAGIC ## Step 1 - Parse once
-# MAGIC - `dpi=300` for dense layouts and small figures (default 200)
 # MAGIC - `descriptionElementTypes=figure` adds an AI description to every figure (figures have no OCR text)
 # MAGIC - `imageOutputPath` saves page images and fills `pages[].image_uri`
 
@@ -38,7 +37,7 @@ display(dbutils.fs.ls(SRC))
 spark.sql(f"""
 CREATE TABLE IF NOT EXISTS research_parsed_raw AS
 SELECT path AS file_path,
-       ai_parse_document(content, map('version', '2.0', 'dpi', '300',
+       ai_parse_document(content, map('version', '2.0',
                                       'descriptionElementTypes', 'figure',
                                       'imageOutputPath', '{IMG}')) AS parsed,
        current_timestamp() AS parsed_at

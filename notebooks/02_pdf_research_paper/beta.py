@@ -29,7 +29,7 @@ spark.sql(f"CREATE VOLUME IF NOT EXISTS {FQ}.research_papers_images")
 spark.sql(f"""
 CREATE TABLE IF NOT EXISTS research_parsed_raw AS
 SELECT path AS file_path,
-       ai_parse_document(content, map('version', '2.0', 'dpi', '300',
+       ai_parse_document(content, map('version', '2.0',
                                       'descriptionElementTypes', 'figure',
                                       'imageOutputPath', '{IMG}')) AS parsed,
        current_timestamp() AS parsed_at

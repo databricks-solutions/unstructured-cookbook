@@ -8,9 +8,8 @@ Every recipe has its own folder under `notebooks/` (e.g. `notebooks/01_pdf_w2/`)
 | Notebook | Uses |
 |---|---|
 | **`ga`** | GA features only: `ai_parse_document`, custom chunking, Whisper / CLIP / CLAP serving endpoints, **Databricks AI Search** |
-| **`beta`** | Swaps in Beta features: `ai_prep_search`, `ai_transcribe`, **vector optimization on UC managed tables** (`CREATE VECTOR INDEX` + `APPROX NEAREST`), async AI Functions API |
+| **`beta`** | Swaps in Beta features: `ai_prep_search`, `ai_transcribe`, **vector optimization on UC managed tables** (`CREATE VECTOR INDEX` + `APPROX NEAREST`) |
 
-The FILE data type (Beta) is deliberately not used yet (a rename of FILE MANAGED was reported in Nov 2026).
 
 ---
 
@@ -20,7 +19,7 @@ Every recipe writes `<recipe>_chunks_ga` and `<recipe>_chunks_beta` with the sam
 
 | Column | Description |
 |---|---|
-| `chunk_id` | Unique id (sha2 of source + position) |
+| `chunk_id` | Unique id (sha2 of the source path, plus the position when a file has several chunks) |
 | `chunk_to_embed` | Text sent to the embedding model; for audio / images, the file path of what CLAP / CLIP embedded |
 | `chunk_to_retrieve` | Human-readable text returned in search results |
 | `source_path` | Volume path of the source file |
@@ -36,11 +35,11 @@ Every recipe writes `<recipe>_chunks_ga` and `<recipe>_chunks_beta` with the sam
 |---|---|---|---|---|
 | 01 | PDF - W-2 forms | `ai_parse_document` -> 1 element = 1 chunk | `ai_prep_search` | "box 1 wages on the W-2 issued by Hall Ltd Group" |
 | 02 | PDF - research papers | `ai_parse_document` (figure descriptions) -> section-aware chunks | `ai_prep_search` | "How many tokens was LLaMA-65B trained on?" |
-| 03 | PowerPoint | `ai_parse_document` -> 1 slide = 1 chunk | `ai_prep_search` | "How big is the Hubble mirror?" |
+| 03 | PowerPoint | `ai_parse_document` -> 1 slide = 1 chunk | `ai_prep_search` | "How big is the Hubble Space Telescope mirror?" |
 | 04 | Audio - speech | 30 s pieces -> Whisper Large v3 endpoint (timestamped chunks) | `ai_transcribe` (timestamps, speakers) -> 45 s windows + coverage check | "What are they designing in the meeting?" |
 | 05 | Audio - sounds | CLAP embeddings + zero-shot labels (200 FSD50K classes) | same, in-table index | "glass breaking" |
 | 06 | Video (MP4) | keyframes -> CLIP -> scene detection -> 1 cheap caption per scene; each frame's vector = CLIP(image) + CLIP(caption) | same, in-table index | "a chef lifting a giant salt shaker" |
-| 07 | Real-time API | sync REST `ai-parse-document` / `ai-extract` / `ai-classify`, Databricks AI Search query, serving endpoints | async batches API; `ai_transcribe` / `ai_prep_search` / `APPROX NEAREST` through the SQL Statements API | n/a |
+| 07 | AI Functions REST API | `ai-parse-document` -> `ai-extract` / `ai-classify` on one W-2 | `ai-decide` (Beta): yes/no, choice and score questions | n/a |
 
 Search layer: GA = one shared Databricks AI Search endpoint (`vs_endpoint` widget), Delta Sync indexes
 (managed `databricks-qwen3-embedding-0-6b` embeddings for text; self-managed vectors for CLAP / CLIP).
@@ -50,7 +49,7 @@ and break the Delta Sync index.
 
 No recipe sends raw audio or video to an LLM. The only generative calls are figure descriptions inside
 `ai_parse_document`, one `databricks-gemini-3-1-flash-lite` caption per video **scene** (21 for the sample, not 82
-frames), and the optional RAG answer in 07.
+frames), and the AI Functions themselves in 07.
 
 
 ---
@@ -63,7 +62,7 @@ notebooks/
   01_pdf_w2/            # one folder per recipe, 01..07
     ga.py             #   GA features only
     beta.py           #   with Beta features
-  02_pdf_research_paper/  03_pptx/  04_audio_speech/  05_audio_sounds/  06_video/  07_realtime_api/
+  02_pdf_research_paper/  03_pptx/  04_audio_speech/  05_audio_sounds/  06_video/  07_rest_api/
 model_setup/
   clip_model.py       # openai/clip-vit-large-patch14 -> UC (weights bundled) -> GPU_SMALL endpoint (image | text)
   clap_model.py       # laion/clap-htsat-unfused     -> UC (weights bundled) -> GPU_SMALL endpoint (audio | text)
@@ -81,7 +80,7 @@ DATA_SOURCES.md       # where every input file came from + license
 ## Setup
 
 1. Workspace with Unity Catalog and serverless compute. For the `beta` notebooks, enable the previews
-   *AI Prep Search*, *AI Transcribe* and *AI Functions Asynchronous API* (Settings -> Previews).
+   *AI Prep Search* and *AI Transcribe* (Settings -> Previews).
 2. Run `model_setup/clip_model.py` and `model_setup/clap_model.py` (serverless notebook), and `model_setup/whisper_model.py`
    (GA speech, recipe 04; not `system.ai.whisper_large_v3`, which ran on CPU when deployed in Nov 2026). All three use `GPU_SMALL`, always on (no cold start); set the `scale_to_zero` widget to `true` to save cost when idle.
 3. Load the sample data into the volumes listed in `DATA_SOURCES.md`, and copy the manifests in `data/<volume>/` into the
@@ -100,7 +99,7 @@ Layout: a left catalog of recipes grouped by file type. Each recipe page has:
   type; for speech the transcript; for sounds the CLAP labels; for video the scene captions;
 - a **Notebook example on GitHub** button that opens the recipe's notebook folder, linked once `COOKBOOK_GITHUB_NOTEBOOKS` is set in `webapp/backend/app.yaml`.
 
-**Real-time API** page: upload a document to parse + extract, upload audio to transcribe.
+**REST API** page: a sample W-2 is parsed live from its volume path (or upload your own), then extract, classify and decide on it.
 `/recipes/<id>?q=...` runs a search on load (shareable links).
 
 | Need | How the backend does it |
@@ -108,7 +107,7 @@ Layout: a left catalog of recipes grouped by file type. Each recipe page has:
 | Counts, chunks | SQL Statement Execution API on the warehouse |
 | Search | Databricks AI Search REST query (+ CLIP / CLAP query embedding for sound and video) |
 | Files (PDF, slides, audio, video) | Files API, streamed with `Range` so audio / video can seek |
-| Real-time | `ai-parse-document` / `ai-extract` REST, `ai_transcribe` via SQL (Beta) or Whisper endpoint (GA) |
+| REST API | `ai-parse-document`, `ai-extract`, `ai-classify`, `ai-decide` (Beta) |
 
 Deploy: `PROFILE=<your-cli-profile> webapp/deploy.sh` (builds the UI locally, uploads only `backend/`, so the platform only runs `pip install`).
 The app's service principal needs: `CAN_USE` on the warehouse, `CAN_QUERY` on the CLIP / CLAP / Whisper /

@@ -12,7 +12,7 @@ const GROUPS: { title: string; items: { to: string; num: string; label: string }
     { to: "/recipes/sound", num: "05", label: "Sound effects" },
   ] },
   { title: "Video", items: [{ to: "/recipes/video", num: "06", label: "Video (MP4)" }] },
-  { title: "API", items: [{ to: "/realtime", num: "07", label: "Real-time API" }] },
+  { title: "API", items: [{ to: "/rest-api", num: "07", label: "REST API" }] },
 ];
 
 export default function Sidebar() {

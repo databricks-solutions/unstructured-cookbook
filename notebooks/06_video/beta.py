@@ -105,7 +105,7 @@ FROM video_clips c LEFT ANTI JOIN video_frame_embeddings e USING (frame_id)
 
 # MAGIC %md
 # MAGIC ## Step 3 - Scene detection from the embeddings we already have
-# MAGIC Consecutive keyframes of the same shot are near-duplicates in CLIP space (cosine > 0.9); a cut drops it sharply.
+# MAGIC Consecutive keyframes of the same shot are near-duplicates in CLIP space (cosine well above `SCENE_SIM` = 0.85); a cut drops it sharply.
 # MAGIC A running sum of "is new scene" flags gives `scene_id`, at zero extra model cost.
 
 # COMMAND ----------

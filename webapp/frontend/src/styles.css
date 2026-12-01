@@ -225,3 +225,15 @@ a.api:hover { color: var(--lava); border-bottom-color: var(--lava); }
 .tag { font: 500 10.5px var(--mono); padding: 1px 6px; border-radius: 4px; background: var(--amber-bg); color: var(--amber); margin-left: 6px; white-space: nowrap; }
 .nb-link { flex: none; align-self: center; font: 500 13px var(--mono); color: var(--ink-2); border: 1.5px solid var(--line); border-radius: 9px; padding: 7px 13px; background: #fff; text-decoration: none; }
 .nb-link:hover { color: var(--lava); border-color: var(--lava); text-decoration: none; }
+
+/* REST API page (07) */
+.rest-sub { display: inline-block; margin-top: 2px; font: 12.5px var(--mono); }
+.rest-doc { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--oat); margin-top: 12px; }
+.rest-doc img { display: block; width: 100%; height: 300px; object-fit: cover; object-position: top; }
+.rest-doc .meta { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-top: 1px solid var(--line); background: #fff; font-size: 13.5px; }
+.rest-doc .meta .tag2 { font: 11.5px var(--mono); color: var(--ink-3); }
+.rest-block { border-top: 1px solid var(--oat-2); padding-top: 14px; margin-top: 14px; }
+.rest-kv { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 90px; margin-top: 6px; }
+.rest-kv > div { padding: 7px 8px; border-bottom: 1px solid var(--oat-2); font-size: 14px; }
+.rest-kv .c { font: 12px var(--mono); color: var(--ink-3); text-align: right; white-space: nowrap; }
+.rest-time { font: 12.5px var(--mono); color: var(--ink-3); margin: 10px 0 4px; }

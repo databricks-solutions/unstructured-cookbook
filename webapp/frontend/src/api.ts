@@ -52,17 +52,20 @@ export const api = {
     req<Transcript>(`/api/recipes/speech/transcript?path=${encodeURIComponent(path)}&track=${track}`),
   soundLabels: (path: string) => req<SoundLabels>(`/api/recipes/sound/labels?path=${encodeURIComponent(path)}`),
   search: (id: string, query: string, track: Track) => req<SearchOut>(`/api/recipes/${id}/search`, json({ query, track, k: 5 })),
-  parse: (file: File) => { const f = new FormData(); f.append("file", file); return req<ParseOut>("/api/realtime/parse", { method: "POST", body: f }); },
-  extract: (parse_id: string, fields: string[]) => req<ExtractOut>("/api/realtime/extract", json({ parse_id, fields })),
-  transcribe: (file: File, track: Track) => {
-    const f = new FormData(); f.append("file", file); f.append("track", track);
-    return req<TranscribeOut>("/api/realtime/transcribe", { method: "POST", body: f });
-  },
+  parse: (file: File) => { const f = new FormData(); f.append("file", file); return req<ParseOut>("/api/rest/parse", { method: "POST", body: f }); },
+  notebookUrl: (num: string) => req<{ url: string | null }>(`/api/notebooks/${num}`),
+  parseSample: (path: string) => req<ParseOut>("/api/rest/parse-sample", json({ path })),
+  extract: (parse_id: string, fields: string[]) => req<ExtractOut>("/api/rest/extract", json({ parse_id, fields })),
+  classify: (parse_id: string, labels: string[]) => req<ClassifyOut>("/api/rest/classify", json({ parse_id, labels })),
+  decideQuestions: () => req<Record<string, { type: string; instructions: string }>>("/api/rest/decide-questions"),
+  decide: (parse_id: string) => req<DecideOut>("/api/rest/decide", json({ parse_id })),
 };
 
 export interface ParseOut { parse_id: string; seconds: number; pages: number; elements: { id: number; type: string; text: string }[]; errors: unknown; api: string }
 export interface ExtractOut { seconds: number; response: Record<string, { value: unknown; confidence_score?: number } | unknown>; api: string }
-export interface TranscribeOut { seconds: number; segments: { start: number | null; end: number | null; speaker: string | null; text: string }[]; duration_s?: number; error?: string; api: string }
+export interface ClassifyOut { seconds: number; response: { value?: string; confidence_score?: number }[] | { value?: string; confidence_score?: number }; api: string }
+export interface DecideAnswer { type: "noul" | "choice" | "score"; probability?: number; choice?: string; confidence?: number; score?: number; legend?: Record<string, string> }
+export interface DecideOut { seconds: number; answers: Record<string, DecideAnswer> | null; api: string }
 
 // v= changes when served files change (e.g. audio leveling), so browsers drop their cached copy
 export const fileUrl = (path: string) => `/api/file?path=${encodeURIComponent(path.replace("dbfs:", ""))}&v=2`;

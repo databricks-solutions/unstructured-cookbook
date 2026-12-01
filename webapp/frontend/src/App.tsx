@@ -1,9 +1,9 @@
-import { Route, Routes, Link } from "react-router-dom";
+import { Navigate, Route, Routes, Link } from "react-router-dom";
 import { Logo } from "./components/ui";
 import Sidebar from "./components/Sidebar";
 import Overview from "./pages/Overview";
 import RecipePage from "./pages/RecipePage";
-import Realtime from "./pages/Realtime";
+import RestApi from "./pages/RestApi";
 
 export default function App() {
   return (
@@ -24,7 +24,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Overview />} />
           <Route path="/recipes/:id" element={<RecipePage />} />
-          <Route path="/realtime" element={<Realtime />} />
+          <Route path="/rest-api" element={<RestApi />} />
+          <Route path="/realtime" element={<Navigate to="/rest-api" replace />} />
           <Route path="*" element={<Overview />} />
         </Routes>
       </div>

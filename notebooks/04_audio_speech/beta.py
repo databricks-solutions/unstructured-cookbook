@@ -47,6 +47,8 @@ display(manifest[["file", "title", "language", "kind", "license"]])
 
 spark.sql("""CREATE TABLE IF NOT EXISTS speech_transcribe_raw
              (file_path STRING, transcript VARIANT, transcribed_at TIMESTAMP)""")
+# a recording whose transcription failed is retried on the next run, not skipped forever
+spark.sql("DELETE FROM speech_transcribe_raw WHERE transcript:error_message::STRING IS NOT NULL")
 spark.sql(f"""
 INSERT INTO speech_transcribe_raw
 SELECT f.path, ai_transcribe(f.content), current_timestamp()

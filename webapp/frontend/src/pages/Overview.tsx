@@ -26,7 +26,7 @@ export default function Overview() {
         <div>
           <h1>Turn any file into search-ready chunks</h1>
           <p className="lede">
-            Six file types, each taken from a Unity Catalog volume to chunks you can search, with the same output schema
+            Six recipes, each taking a file type from a Unity Catalog volume to chunks you can search, with the same output schema
             every time. Pick a recipe to see its source files, what the parser extracted, and a live search.
           </p>
         </div>
@@ -39,8 +39,9 @@ export default function Overview() {
           <p>
             Every recipe runs <b>raw file → parse / transcribe → chunk → embed → index → search</b>. Each recipe page maps
             the Databricks products that can do each step, with the API linked to its docs; Beta features are tagged{" "}
-            <span className="tag">Beta</span>. Search runs on <b>Databricks AI Search</b>, <b>Lakebase Search</b>, or
-            <b>vector optimization</b> on the table itself.
+            <span className="tag">Beta</span>. The notebooks index with <b>Databricks AI Search</b> (<code>ga</code>) and{" "}
+            <b>vector optimization</b> (<code>beta</code>); Lakebase Search is listed as a third option. The search box on
+            each page uses Databricks AI Search.
           </p>
         </div>
       </div>
@@ -76,13 +77,13 @@ export default function Overview() {
               <span className="eyebrow">07 · API</span>
               <Pill tone="amber">live</Pill>
             </div>
-            <h3>Real-time API</h3>
+            <h3>AI Functions REST API</h3>
             <div className="muted small">
-              Upload one file and get it parsed, its fields extracted, or its audio transcribed in seconds, through the
-              same REST calls an app would use.
+              Upload one document and get it parsed, its fields extracted, classified and decided on in seconds, through
+              the same REST calls an app would use.
             </div>
-            <Pipeline steps={["Upload", "REST / SQL API", "Result"]} />
-            <div className="actions"><Link className="btn primary" to="/realtime">Try it</Link></div>
+            <Pipeline steps={["Upload", "REST API", "Result"]} />
+            <div className="actions"><Link className="btn primary" to="/rest-api">Try it</Link></div>
           </div>
         </div>
       </section>
@@ -96,11 +97,11 @@ export default function Overview() {
           <div className="tile"><div className="eyebrow muted">Chunks</div><div className="big">{totals.ga}</div></div>
           <div className="tile">
             <div className="eyebrow muted">Databricks AI Search indexes</div>
-            <div className="big">{idx.filter((i) => i.ready).length}<small>/ {idx.length || "–"} ready</small></div>
+            <div className="big">{idx.filter((i) => i.ready).length}<small>/ {idx.length || "-"} ready</small></div>
           </div>
           <div className="tile">
             <div className="eyebrow muted">Model endpoints</div>
-            <div className="big">{eps.filter((e) => e === "READY").length}<small>/ {eps.length || "–"} ready</small></div>
+            <div className="big">{eps.filter((e) => e === "READY").length}<small>/ {eps.length || "-"} ready</small></div>
           </div>
         </div>
       </section>

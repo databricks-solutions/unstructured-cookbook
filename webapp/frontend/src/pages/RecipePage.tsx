@@ -4,7 +4,7 @@ import {
   api, fileUrl, fmtSeconds, typeColor,
   type FileItem, type Hit, type ParsedPage, type RecipeDetail, type SearchOut, type SoundLabels, type Track, type Transcript,
 } from "../api";
-import { Spinner, StageMap } from "../components/ui";
+import { NotebookLink, Spinner, StageMap } from "../components/ui";
 
 type Slide = { slide: string; image: string; title: string | null };
 type Sound = { file: string; path: string; truth: string; top3: string; license: string; uploader: string; url: string };
@@ -67,9 +67,7 @@ export default function RecipePage() {
                 {" "}· {r.source.license}
               </div>
             </div>
-            {r.notebook_url
-              ? <a className="nb-link" href={r.notebook_url} target="_blank" rel="noreferrer">Notebook example on GitHub ↗</a>
-              : <span className="nb-link" title="GitHub link not set yet (COOKBOOK_GITHUB_NOTEBOOKS in app.yaml)">Notebook example on GitHub ↗</span>}
+            <NotebookLink url={r.notebook_url} />
           </div>
           <StageMap stages={r.stages} />
           <div className="recipe-grid">
@@ -258,7 +256,7 @@ function SpeechParsed({ path, track, sel }: { path: string; track: Track; sel: S
         {t.items.map((s, i) => (
           <div key={i} className="seg" onClick={() => s.start !== undefined && sel.jump(path, { t: s.start })}>
             <div className="score">
-              {s.start !== undefined ? `${mmss(s.start)}–${mmss(s.end ?? s.start)}${s.speaker ? ` · speaker ${s.speaker}` : ""}` : s.label}
+              {s.start !== undefined ? `${mmss(s.start)}-${mmss(s.end ?? s.start)}${s.speaker ? ` · speaker ${s.speaker}` : ""}` : s.label}
             </div>
             <div>{s.text}</div>
           </div>
@@ -372,7 +370,7 @@ function HitCard({ r, h, sel }: { r: RecipeDetail; h: Hit; sel: Sel }) {
     if (m.recording) meta.push(m.recording);
     if (m.speaker_ids) meta.push(`speakers ${m.speaker_ids}`);
     const t = m.start_s !== undefined ? Number(m.start_s) : undefined;
-    if (t !== undefined) meta.push(`${mmss(t)}–${mmss(Number(m.end_s))}`); else if (m.word_start) meta.push(`words ${m.word_start}–${m.word_end}`);
+    if (t !== undefined) meta.push(`${mmss(t)}-${mmss(Number(m.end_s))}`); else if (m.word_start) meta.push(`words ${m.word_start}-${m.word_end}`);
     action = { label: t !== undefined ? `Play from ${mmss(t)}` : "Play clip", go: () => sel.jump(h.path, { t: t ?? 0 }) };
   }
   if (r.id === "sound") { if (m.license) meta.push(m.license); action = { label: "Play", go: () => sel.jump(h.path, { t: 0 }) }; }

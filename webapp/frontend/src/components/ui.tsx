@@ -57,6 +57,13 @@ export function Pill({ tone = "gray", children, dot = true }: { tone?: "green" |
   return <span className={`pill ${tone}${dot ? "" : " nodot"}`}>{children}</span>;
 }
 
+// "Notebook example on GitHub" button, the same on every page; disabled-looking span until the link is configured
+export function NotebookLink({ url }: { url: string | null | undefined }) {
+  return url
+    ? <a className="nb-link" href={url} target="_blank" rel="noreferrer">Notebook example on GitHub ↗</a>
+    : <span className="nb-link" title="GitHub link not set yet (COOKBOOK_GITHUB_NOTEBOOKS in app.yaml)">Notebook example on GitHub ↗</span>;
+}
+
 export function Spinner() { return <span className="spinner" aria-label="loading" />; }
 
 export function Sparkle() {
