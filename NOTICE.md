@@ -1,12 +1,12 @@
 Copyright (2026) Databricks, Inc.
 This Software includes software developed at Databricks (https://www.databricks.com/) and its use is subject to the included LICENSE file.
 
-Dependencies are grouped below by license.
+This Software uses the third-party open source packages listed below, grouped by license.
 The full text of each license is available via the link in the section header.
 
 MIT License
 
-This Software contains code from the following open source projects, licensed under the MIT license (https://opensource.org/licenses/MIT).
+This Software uses the following open source projects, licensed under the MIT license (https://opensource.org/licenses/MIT).
 
 Package: fastapi
 Project URL: https://github.com/fastapi/fastapi
@@ -46,7 +46,7 @@ Copyright: Copyright (c) Microsoft Corporation (per the @types/react LICENSE; de
 
 BSD 3-Clause License
 
-This Software contains code from the following open source projects, licensed under the BSD 3-Clause license (https://opensource.org/licenses/BSD-3-Clause).
+This Software uses the following open source projects, licensed under the BSD 3-Clause license (https://opensource.org/licenses/BSD-3-Clause).
 
 Package: uvicorn
 Project URL: https://github.com/encode/uvicorn
@@ -74,7 +74,7 @@ Copyright: Copyright (c) 2013, Bastian Bechtold
 
 Apache License 2.0
 
-This Software contains code from the following open source projects, licensed under the Apache 2.0 license (https://www.apache.org/licenses/LICENSE-2.0).
+This Software uses the following open source projects, licensed under the Apache 2.0 license (https://www.apache.org/licenses/LICENSE-2.0).
 
 Package: python-multipart
 Project URL: https://github.com/Kludex/python-multipart
@@ -102,7 +102,7 @@ Copyright: Microsoft Corporation (per NOTICE.txt; the LICENSE file has no copyri
 
 ISC License
 
-This Software contains code from the following open source projects, licensed under the ISC license (https://opensource.org/licenses/ISC).
+This Software uses the following open source projects, licensed under the ISC license (https://opensource.org/licenses/ISC).
 
 Package: librosa
 Project URL: https://github.com/librosa/librosa
@@ -110,7 +110,7 @@ Copyright: Copyright (c) 2013--2026, librosa development team.
 
 MIT-CMU License
 
-This Software contains code from the following open source projects, licensed under the MIT-CMU license (https://github.com/python-pillow/Pillow/blob/main/LICENSE).
+This Software uses the following open source projects, licensed under the MIT-CMU license (https://github.com/python-pillow/Pillow/blob/main/LICENSE).
 
 Package: pillow
 Project URL: https://github.com/python-pillow/Pillow
@@ -130,7 +130,7 @@ Copyright: Copyright 2020 The DM Mono Project Authors (https://www.github.com/go
 
 Models
 
-The model_setup notebooks download the following models from Hugging Face into the user's workspace. The weights are not included in this repository.
+The model_setup notebooks download the following models from Hugging Face into the user's workspace. The model weights are not included in or distributed with this repository. Your use of each model is subject to its applicable license and terms, which you are responsible for reviewing and complying with.
 
 Model: openai/clip-vit-large-patch14
 Project URL: https://huggingface.co/openai/clip-vit-large-patch14
@@ -147,24 +147,25 @@ License: Apache License 2.0 (Hugging Face model card)
 
 Sample data
 
-The sample files the notebooks run on are not distributed in this repository (only their manifests, under `data/`). Each one comes from a public source under
-a public domain, CC0 or CC BY license; `DATA_SOURCES.md` lists the source, the license and the required attribution for each file:
+This repository does not include or distribute any sample data. The notebooks run on publicly available files that users obtain directly from the original sources listed below and in `DATA_SOURCES.md`. This repository includes only manifests identifying those files, under `data/`. Your access to and use of each file is subject to its applicable license and terms, which you are responsible for reviewing and complying with. License information is provided for convenience only, and Databricks makes no representation regarding the licensing status of any third-party material.
 
-- AMI Meeting Corpus, University of Edinburgh, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Excerpted and resampled.
-- Touvron et al., "LLaMA: Open and Efficient Foundation Language Models", arXiv:2302.13971, CC BY 4.0.
-- Wei et al., "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models", arXiv:2201.11903, CC BY 4.0.
-- FSD50K (Fonseca et al., Zenodo 4060432): 14 CC0 and 6 CC BY 3.0 clips from Freesound (full list in `data/sound_effects/_manifest_fsd50k.json`). CC BY 3.0 clips (http://creativecommons.org/licenses/by/3.0/):
-  - "ANGRY DOG BARK SNARL Flat.wav" by Jaylew1987, https://freesound.org/s/260776/, CC BY 3.0 (file `bark_260776.wav`)
-  - "Cool Alert Siren Long.mp3" by spoonsandlessspoons, https://freesound.org/s/361333/, CC BY 3.0 (file `siren_361333.wav`)
-  - "Knock On the Door" by kramsttop, https://freesound.org/s/170902/, CC BY 3.0 (file `knock_170902.wav`)
-  - "churchBellTapeFails.wav" by nicStage, https://freesound.org/s/1471/, CC BY 3.0 (file `church_bell_1471.wav`)
-  - "wine bottle break 1.wav" by Tomlija, https://freesound.org/s/98054/, CC BY 3.0 (file `shatter_98054.wav`)
-  - "Birds flapping wingsEQed.wav" by juskiddink, https://freesound.org/s/65880/, CC BY 3.0 (file `chirp_and_tweet_65880.wav`)
-- NASA Science PowerPoint deck: Courtesy NASA/JPL-Caltech (JPL Image Use Policy). No NASA or JPL endorsement is implied.
-- Kaggle "Fake W-2 (US Tax Form) Dataset" (synthetic, no real PII): CC0.
-- VOA Learning English, LibriVox, Internet Archive (Prelinger Archives): public domain; credit given as courtesy.
+- AMI Meeting Corpus, University of Edinburgh (https://groups.inf.ed.ac.uk/ami/corpus/): CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- Touvron et al., "LLaMA: Open and Efficient Foundation Language Models," arXiv:2302.13971 (https://arxiv.org/abs/2302.13971): CC BY 4.0.
+- Wei et al., "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models," arXiv:2201.11903 (https://arxiv.org/abs/2201.11903): CC BY 4.0.
+- FSD50K (Fonseca et al., Zenodo 4060432, https://zenodo.org/records/4060432): the dataset is licensed under CC BY 4.0. Individual clips retain the license selected by their Freesound uploader, as shown on each clip's Freesound page. The clips used are listed in `data/sound_effects/_manifest_fsd50k.json`. The following clips are licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/):
+  - "ANGRY DOG BARK SNARL Flat.wav" by Jaylew1987, https://freesound.org/s/260776/
+  - "Cool Alert Siren Long.mp3" by spoonsandlessspoons, https://freesound.org/s/361333/
+  - "Knock On the Door" by kramsttop, https://freesound.org/s/170902/
+  - "churchBellTapeFails.wav" by nicStage, https://freesound.org/s/1471/
+  - "wine bottle break 1.wav" by Tomlija, https://freesound.org/s/98054/
+  - "Birds flapping wingsEQed.wav" by juskiddink, https://freesound.org/s/65880/
+- NASA Science PowerPoint deck ([deck URL]): images are subject to the JPL Image Use Policy (https://www.jpl.nasa.gov/jpl-image-use-policy/); credit "Courtesy NASA/JPL-Caltech." NASA and JPL logos and third-party images may be subject to additional restrictions. No NASA, JPL, or Caltech endorsement is implied.
+- Kaggle "Fake W-2 (US Tax Form) Dataset" (synthetic, no real PII) ([Kaggle URL]): CC0.
+- VOA Learning English, VOA-produced content only ([VOA story URL(s)]): public domain. Third-party content appearing in VOA stories is not public domain.
+- LibriVox ([LibriVox recording URL(s)]): recordings are public domain in the United States and may not be public domain in other jurisdictions.
+- "Breakfast Pals" (1939), Internet Archive Prelinger Archives (https://archive.org/details/Breakfas1939): public domain. Trademarks appearing in the film remain the property of their respective owners.
 
 Support
 
-Databricks does not offer official support for Databricks Solutions and its repository.
-For any issue with this assets or the demos installed, please open an issue using github and the team will have a look on a best effort basis.
+Databricks does not offer official support for Databricks Solutions and their repositories.
+For any issue with these assets or the demos installed, please open an issue on GitHub and the team will take a look on a best-effort basis.
