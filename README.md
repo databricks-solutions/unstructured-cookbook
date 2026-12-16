@@ -43,6 +43,8 @@ Every recipe writes `<recipe>_chunks_ga` (`ai_search`), `<recipe>_chunks_beta` (
 | 06 | Video (MP4) | keyframes -> CLIP -> scene detection -> 1 cheap caption per scene; each frame's vector = CLIP(image) + CLIP(caption) | same, in-table index | "a chef lifting a giant salt shaker" |
 | 07 | AI Functions REST API | `ai_functions`: `ai-parse-document` -> `ai-extract` / `ai-classify` on one W-2 | `ai_decide_beta`: `ai-decide` (Beta) yes/no, choice and score questions | n/a |
 
+The `lakebase_search` notebook (01-06) uses the same parse and chunk steps as `ai_search` and runs the same search query.
+
 Search layer: GA = one shared Databricks AI Search endpoint (`vs_endpoint` widget), Delta Sync indexes
 (managed `databricks-qwen3-embedding-0-6b` embeddings for text; self-managed vectors for CLAP / CLIP).
 Beta = vector optimization: `CREATE VECTOR INDEX` on the chunk table, queried with `APPROX NEAREST k BY SIMILARITY` in SQL.
@@ -110,7 +112,7 @@ Layout: a left catalog of recipes grouped by file type. Each recipe page has:
 - **Source** (file dropdown + large preview) with **Search** below it (always the `ai_search` notebook's Databricks AI Search index);
 - **Parsed output** on the right: for documents, the page image `ai_parse_document` saved with element boxes coloured by
   type; for speech the transcript; for sounds the CLAP labels; for video the scene captions;
-- a **Notebook example on GitHub** button that opens the recipe's notebook folder, linked once `COOKBOOK_GITHUB_NOTEBOOKS` is set in `webapp/backend/app.yaml`.
+- a **Notebook example on GitHub** button that opens the recipe's notebook folder (`ai_search`, `nearest_by_beta`, `lakebase_search`; the REST API page opens `07_rest_api`), linked once `COOKBOOK_GITHUB_NOTEBOOKS` is set in `webapp/backend/app.yaml`.
 
 **REST API** page: a sample W-2 is parsed live from its volume path (or upload your own), then extract, classify and decide on it.
 `/recipes/<id>?q=...` runs a search on load (shareable links).
