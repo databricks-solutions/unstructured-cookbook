@@ -1,15 +1,19 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # 04 - Speech audio (GA features only)
+# MAGIC # 04 - Speech audio (Lakebase Search)
 # MAGIC
-# MAGIC Audio -> 16 kHz mono **30 s pieces** -> **Whisper Large v3** serving endpoint via `ai_query` -> one chunk per piece
-# MAGIC (with start / end time) -> Databricks AI Search (managed embeddings) -> search.
+# MAGIC Audio -> 16 kHz mono **30 s pieces** -> **Whisper Large v3** serving endpoint via `ai_query` -> one chunk per piece ->
+# MAGIC embeddings with `ai_query` -> **Lakebase Search** (`lakebase_ann` + `lakebase_bm25` in Postgres) -> vector, keyword and hybrid search.
 # MAGIC
 # MAGIC | Step | Output |
 # MAGIC |---|---|
-# MAGIC | Cut each file into `PIECE_S` pieces and transcribe new ones only (incremental) | `speech_whisper_raw` |
-# MAGIC | Chunks: one piece = one chunk, recording title as context | `speech_chunks_ga` |
-# MAGIC | Index + search | `speech_chunks_ga_index` |
+# MAGIC | Cut each file into `PIECE_S` pieces and transcribe new ones only (shared with `ai_search`, incremental) | `speech_whisper_raw` |
+# MAGIC | Chunks: one piece = one chunk, recording title as context + embed with `ai_query` | `speech_chunks_lakebase` |
+# MAGIC | Load into Postgres, then index | Postgres `unstructured_cookbook.speech_chunks` |
+# MAGIC | Search: vector, BM25, hybrid | |
+# MAGIC
+# MAGIC **Prerequisite:** a Lakebase project (`lakebase_project` widget) with **Settings > Lakebase Search** enabled.
+# MAGIC Enabling it restarts the project's computes and cannot be undone. GA features only.
 # MAGIC
 # MAGIC **Why 30 s pieces:** 30 s is Whisper's native window, so each piece is one model pass, every chunk keeps its start / end
 # MAGIC time, and requests stay small (`ai_query` caps a request at 16 MB).
@@ -23,7 +27,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install soundfile --quiet
+# MAGIC %pip install soundfile "psycopg[binary]" --quiet
 
 # COMMAND ----------
 
@@ -93,12 +97,12 @@ if todo:
 # MAGIC %md
 # MAGIC ## Step 2 - Chunks: one 30 s piece = one chunk
 # MAGIC The recording title is prepended to `chunk_to_embed`, and `start_s` / `end_s` let a search hit jump to that moment.
-# MAGIC Whisper on this endpoint returns text only, so there are no speaker labels here (`04_audio_speech/beta` gets them from `ai_transcribe`).
+# MAGIC Whisper on this endpoint returns text only, so there are no speaker labels here (`04_audio_speech/nearest_by_beta` gets them from `ai_transcribe`).
 
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC CREATE OR REPLACE TEMP VIEW _speech_chunks_ga AS
+# MAGIC CREATE OR REPLACE TEMP VIEW _speech_chunks_v AS
 # MAGIC SELECT sha2(concat(w.file_path, '#', w.piece_index), 256)  AS chunk_id,
 # MAGIC        concat('[Recording: ', m.title, '] ', w.text)      AS chunk_to_embed,
 # MAGIC        w.text                                             AS chunk_to_retrieve,
@@ -112,33 +116,74 @@ if todo:
 
 # COMMAND ----------
 
-write_table("speech_chunks_ga", "_speech_chunks_ga")   # in place: keeps the table id its Databricks AI Search index follows
+# MAGIC %md
+# MAGIC ## Step 3 - Embed with `ai_query`
+# MAGIC Lakebase has no managed embeddings: we compute the vectors in Delta with the same model the `ai_search` notebook
+# MAGIC uses (`databricks-qwen3-embedding-0-6b`, 1024 dimensions), and embed queries with it too.
 
 # COMMAND ----------
 
-# MAGIC %sql
-# MAGIC SELECT metadata['recording'] AS recording, count(*) AS chunks FROM speech_chunks_ga GROUP BY ALL ORDER BY recording
+spark.sql(f"""
+CREATE OR REPLACE TABLE speech_chunks_lakebase AS
+SELECT *, CAST(ai_query('{TEXT_EMBED_ENDPOINT}', chunk_to_embed) AS ARRAY<FLOAT>) AS embedding
+FROM _speech_chunks_v
+""")
 
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## Step 3 - Index + search
+# MAGIC ## Step 4 - Load into Postgres, then index
+# MAGIC Plain Postgres DDL: a `VECTOR(1024)` column for `lakebase_ann`, and a generated `tsvector` column on `chunk_to_embed` for
+# MAGIC `lakebase_bm25` (it stays in step with every write). Load first, index second: BM25 computes its corpus statistics
+# MAGIC when the index is built. The table is rebuilt on every run.
 
 # COMMAND ----------
 
-INDEX = f"{FQ}.speech_chunks_ga_index"
-ensure_delta_sync_index(INDEX, f"{FQ}.speech_chunks_ga", primary_key="chunk_id",
-                        columns_to_sync=["chunk_to_retrieve", "source_path", "chunk_index"],
-                        embedding_source_column="chunk_to_embed")
-wait_for_index(INDEX, spark.table("speech_chunks_ga").count())
+LB = lb_connect()
+TABLE = "speech_chunks"
+pg(f"DROP TABLE IF EXISTS {TABLE}")
+pg(f"""
+CREATE TABLE {TABLE} (
+  chunk_id          TEXT PRIMARY KEY,
+  chunk_to_embed    TEXT,
+  chunk_to_retrieve TEXT,
+  source_path       TEXT,
+  chunk_index       INT,
+  metadata          JSONB,
+  embedding         VECTOR({TEXT_EMBED_DIM}),
+  chunk_tsv         TSVECTOR GENERATED ALWAYS AS (to_tsvector('{TS_CONFIG}', chunk_to_embed)) STORED
+)""")
+copy_to_lakebase(TABLE, spark.table("speech_chunks_lakebase"))
 
 # COMMAND ----------
 
-for q in ["Who invented the television?",
-          "When did the Wright brothers first fly?",
-          "What are they designing in the meeting?",
-          "¿Por qué la zorra no comió las uvas?"]:
-    hits = vs_search(INDEX, ["source_path", "chunk_to_retrieve"], query_text=q, k=3)
+pg(f"CREATE INDEX {TABLE}_ann ON {TABLE} USING lakebase_ann (embedding vector_cosine_ops)")
+pg(f"CREATE INDEX {TABLE}_bm25 ON {TABLE} USING lakebase_bm25 (chunk_tsv)")
+pg(f"ANALYZE {TABLE}")
+display(pg("SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = %s AND tablename = %s", (LB_SCHEMA, TABLE)))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Step 5 - Search: vector, BM25 and hybrid
+# MAGIC `lb_search` in `_config` runs one Postgres query per mode:
+# MAGIC - **vector**: `ORDER BY embedding <=> query_vector` (cosine distance, lower = closer)
+# MAGIC - **bm25**: `chunk_tsv <@> to_bm25query(...)` (BM25, lower = more relevant)
+# MAGIC - **hybrid**: Reciprocal Rank Fusion of both (higher = better). The per-leg limit, the RRF constant and any
+# MAGIC   per-leg weights are plain SQL you can change.
+
+# COMMAND ----------
+
+for q in ['Who invented the television?',
+          'When did the Wright brothers first fly?',
+          'What are they designing in the meeting?',
+          '¿Por qué la zorra no comió las uvas?']:
+    qv = embed_with(TEXT_EMBED_ENDPOINT, None, q)   # same model as the chunks
+    hits = pd.concat([lb_search(TABLE, q, qv, mode=m) for m in ("vector", "bm25", "hybrid")])
     print(f"\nQ: {q}")
-    display(pd.DataFrame([{"score": round(h["score"], 4), "file": h["source_path"].rsplit("/", 1)[-1],
-                           "chunk": h["chunk_to_retrieve"][:200]} for h in hits]))
+    display(hits.assign(file=hits.source_path.str.rsplit("/", n=1).str[-1], chunk=hits.chunk_to_retrieve.str[:200])
+                [["mode", "rank", "score", "file", "chunk"]])
+
+# COMMAND ----------
+
+LB.close()

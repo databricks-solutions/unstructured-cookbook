@@ -91,7 +91,7 @@ NB_DIRS = [Path(__file__).parent / "notebooks", Path(__file__).parents[2] / "not
 
 
 def notebook_dir(num):
-    """Repo folder of a recipe's notebooks (ga + beta), e.g. 02_pdf_research_paper."""
+    """Repo folder of a recipe's notebooks (ai_search, nearest_by_beta, lakebase_search), e.g. 02_pdf_research_paper."""
     for d in NB_DIRS:
         hits = sorted(x for x in d.glob(f"{num}_*") if x.is_dir()) if d.exists() else []
         if hits:

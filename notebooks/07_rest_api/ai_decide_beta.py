@@ -4,7 +4,7 @@
 # MAGIC
 # MAGIC **`ai_decide` (Beta)** answers questions about any document: a yes/no probability (`noul`), one label out of
 # MAGIC several (`choice`), or a position on an ordered scale (`score`). It is the fourth AI Function with a REST endpoint;
-# MAGIC the GA three (parse, extract, classify) are in `07_rest_api/ga`.
+# MAGIC the GA three (parse, extract, classify) are in `07_rest_api/ai_functions`.
 # MAGIC
 # MAGIC | Function | REST endpoint | Rate limit (per workspace) |
 # MAGIC |---|---|---|

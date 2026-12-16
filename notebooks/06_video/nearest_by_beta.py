@@ -4,7 +4,7 @@
 # MAGIC
 # MAGIC MP4 -> keyframes (OpenCV) -> **CLIP** image embeddings -> **scene detection** from embedding similarity ->
 # MAGIC **one cheap caption per scene** (not per frame) -> **vector optimization (Beta)** -> `APPROX NEAREST`
-# MAGIC text-to-frame search in SQL. Steps 1-4 are identical to the `ga` notebook and share its tables.
+# MAGIC text-to-frame search in SQL. Steps 1-4 are identical to the `ai_search` notebook and share its tables.
 # MAGIC
 # MAGIC | Step | Output |
 # MAGIC |---|---|

@@ -2,26 +2,31 @@
 # MAGIC %md
 # MAGIC # Shared config + search helpers (run via `%run ../_config`)
 # MAGIC
-# MAGIC Every recipe has its own folder (e.g. `01_pdf_w2/`) with two notebooks:
+# MAGIC Every recipe has its own folder (e.g. `01_pdf_w2/`) with one notebook per search layer. Each runs end to end from the files:
 # MAGIC | Notebook | Uses |
 # MAGIC |---|---|
-# MAGIC | **`ga`** | GA features only: `ai_parse_document`, custom chunking, Whisper / CLIP / CLAP serving endpoints, **Databricks AI Search** |
-# MAGIC | **`beta`** | swaps in Beta features: `ai_prep_search`, `ai_transcribe`, **vector optimization on UC managed tables** (`CREATE VECTOR INDEX` + `APPROX NEAREST`) |
+# MAGIC | **`ai_search`** | GA features only: `ai_parse_document`, custom chunking, Whisper / CLIP / CLAP serving endpoints, **Databricks AI Search** |
+# MAGIC | **`nearest_by_beta`** | swaps in Beta features: `ai_prep_search`, `ai_transcribe`, **vector optimization on UC managed tables** (`CREATE VECTOR INDEX` + `APPROX NEAREST`) |
+# MAGIC | **`lakebase_search`** | GA features only: the same parsing and chunking as `ai_search`, embeddings with `ai_query`, **Lakebase Search** (`lakebase_ann` + `lakebase_bm25` in Postgres) |
 # MAGIC
 # MAGIC All chunk tables share one schema: `chunk_id, chunk_to_embed, chunk_to_retrieve, source_path, chunk_index, metadata MAP<STRING,STRING>`
 # MAGIC (plus `embedding ARRAY<FLOAT>` when the vectors are computed by us rather than by Databricks AI Search).
-# MAGIC Tables from `ga` end in `_ga`, from `beta` in `_beta`, so both notebooks can live in one schema.
+# MAGIC Tables from `ai_search` end in `_ga`, from `nearest_by_beta` in `_beta`, from `lakebase_search` in `_lakebase`,
+# MAGIC so all three notebooks can live in one schema.
 
 # COMMAND ----------
 
 dbutils.widgets.text("catalog", "main")
 dbutils.widgets.text("schema", "unstructured_data")
-# Shared Databricks AI Search endpoint (`ga` notebooks). Any existing endpoint works; created if missing.
+# Shared Databricks AI Search endpoint (`ai_search` notebooks). Any existing endpoint works; created if missing.
 dbutils.widgets.text("vs_endpoint", "unstructured-cookbook")
+# Lakebase project with Lakebase Search enabled (`lakebase_search` notebooks). See the Lakebase helpers below.
+dbutils.widgets.text("lakebase_project", "unstructured-cookbook")
 
 CATALOG = dbutils.widgets.get("catalog")
 SCHEMA = dbutils.widgets.get("schema")
 VS_ENDPOINT = dbutils.widgets.get("vs_endpoint")
+LAKEBASE_PROJECT = dbutils.widgets.get("lakebase_project")
 FQ = f"{CATALOG}.{SCHEMA}"
 VOL = f"/Volumes/{CATALOG}/{SCHEMA}"
 
@@ -32,6 +37,7 @@ CAPTION_ENDPOINT = "databricks-gemini-3-1-flash-lite"      # cheapest image-capa
 WHISPER_ENDPOINT = "whisper_large_v3"                      # GA speech: model_setup/whisper_model.py (audio bytes -> text)
 CLIP_ENDPOINT = "clip_embedding_endpoint"                  # model_setup/clip_model.py (image | text -> 768-dim)
 CLAP_ENDPOINT = "clap_embedding_endpoint"                  # model_setup/clap_model.py (audio | text -> 512-dim)
+CLIP_DIM, CLAP_DIM = 768, 512
 
 spark.sql(f"USE CATALOG {CATALOG}")
 spark.sql(f"USE SCHEMA {SCHEMA}")
@@ -123,7 +129,10 @@ def vs_search(index_name, columns, query_text=None, query_vector=None, k=5, quer
 
 
 def embed_with(endpoint, field, value):
-    """Embed one query through a custom endpoint (CLIP/CLAP text mode) with ai_query -> list[float]."""
+    """Embed one query with ai_query -> list[float]. field=None for a Foundation Model embedding endpoint (plain text);
+    a field name for our custom endpoints (CLIP / CLAP text mode)."""
+    if field is None:
+        return spark.sql(f"SELECT ai_query('{endpoint}', :v) AS e", args={"v": value}).first()["e"]
     return spark.sql(
         f"SELECT ai_query('{endpoint}', named_struct('{field}', :v), returnType => 'ARRAY<DOUBLE>') AS e",
         args={"v": value}).first()["e"]
@@ -133,7 +142,7 @@ def embed_with(endpoint, field, value):
 # MAGIC %md
 # MAGIC ## Beta search helpers - vector index on UC managed tables
 # MAGIC Requirements: `ARRAY<FLOAT>` column with fixed length, row tracking on the table, table non-empty at creation.
-# MAGIC For the optimized path the **query table must also have row tracking**, so the `beta` notebooks keep their
+# MAGIC For the optimized path the **query table must also have row tracking**, so the `nearest_by_beta` notebooks keep their
 # MAGIC queries in a small `*_queries_beta` table (inline CTE queries also work, but fall back to brute force).
 
 # COMMAND ----------
@@ -166,3 +175,89 @@ def write_queries_table(table, queries, embed_sql):
     df.createOrReplaceTempView("_q")
     spark.sql(f"""CREATE OR REPLACE TABLE {FQ}.{table} TBLPROPERTIES ('delta.enableRowTracking' = 'true') AS
                   SELECT qid, query_text, CAST({embed_sql} AS ARRAY<FLOAT>) AS embedding FROM _q""")
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Lakebase Search helpers - Postgres with `lakebase_ann` (vector) + `lakebase_bm25` (keyword)
+# MAGIC Prerequisite with no API: in the Lakebase project, **Settings > Lakebase Search > Enable**. It restarts the project's
+# MAGIC computes and cannot be undone. Until then `CREATE EXTENSION lakebase_vector` fails with
+# MAGIC *must be loaded via shared_preload_libraries*. Needs `psycopg` (`%pip install "psycopg[binary]"` in the notebook).
+# MAGIC Auth: a short-lived OAuth credential from the Lakebase credentials API is the Postgres password; nothing is stored.
+# MAGIC Postgres tables go in schema `unstructured_cookbook` of the `databricks_postgres` database.
+
+# COMMAND ----------
+
+import json
+import pandas as pd
+
+LB_DATABASE = "databricks_postgres"
+LB_SCHEMA = "unstructured_cookbook"
+TS_CONFIG = "english"   # text search config for tsvector / BM25; must be the same at index and query time
+
+
+def lb_connect(project=None):
+    """Connect to the project's default branch read-write endpoint and install the Lakebase Search extensions."""
+    import psycopg
+    project = project or LAKEBASE_PROJECT
+    branch = next((b["name"] for b in _api("GET", f"/api/2.0/postgres/projects/{project}/branches").get("branches", [])
+                   if b.get("status", {}).get("default")), None)
+    if branch is None:
+        raise ValueError(f"Lakebase project '{project}' not found or has no default branch (lakebase_project widget)")
+    ep = next((e for e in _api("GET", f"/api/2.0/postgres/{branch}/endpoints").get("endpoints", [])
+               if e.get("status", {}).get("endpoint_type") == "ENDPOINT_TYPE_READ_WRITE"), None)
+    if ep is None:
+        raise ValueError(f"No read-write endpoint on {branch}")
+    token = _api("POST", "/api/2.0/postgres/credentials", body={"endpoint": ep["name"]})["token"]
+    conn = psycopg.connect(host=ep["status"]["hosts"]["host"], dbname=LB_DATABASE, user=w.current_user.me().user_name,
+                           password=token, sslmode="require", autocommit=True)
+    conn.execute("CREATE EXTENSION IF NOT EXISTS lakebase_vector CASCADE")   # CASCADE installs pgvector (VECTOR type)
+    conn.execute("CREATE EXTENSION IF NOT EXISTS lakebase_text")
+    conn.execute(f"CREATE SCHEMA IF NOT EXISTS {LB_SCHEMA}")
+    conn.execute(f"SET search_path = {LB_SCHEMA}, public")
+    print(f"Lakebase: {ep['name']} / {LB_DATABASE}.{LB_SCHEMA}")
+    return conn
+
+
+def pg(sql, params=None):
+    """Run one Postgres statement on LB (the notebook's connection); rows come back as a pandas DataFrame."""
+    with LB.cursor() as cur:
+        cur.execute(sql, params)
+        return pd.DataFrame(cur.fetchall(), columns=[c.name for c in cur.description]) if cur.description else None
+
+
+def copy_to_lakebase(table, df):
+    """Bulk-load a (small) Spark DataFrame into an existing Postgres table with COPY; columns are matched by name.
+    Arrays become pgvector literals '[f1,...]', maps become JSON. For large tables, use a Lakebase synced table instead."""
+    rows = df.collect()
+    with LB.cursor() as cur, cur.copy(f"COPY {table} ({', '.join(df.columns)}) FROM STDIN") as cp:
+        for r in rows:
+            cp.write_row(["[" + ",".join(map(str, v)) + "]" if isinstance(v, list)
+                          else json.dumps(v) if isinstance(v, dict) else v for v in r])
+    print(f"{table}: {len(rows)} rows loaded")
+
+
+def lb_search(table, query_text, query_vector, mode="hybrid", k=3, per_leg=40, rrf_k=60):
+    """Search a chunk table: 'vector' (cosine distance, lakebase_ann), 'bm25' (lakebase_bm25, lower = better) or
+    'hybrid' (Reciprocal Rank Fusion of both legs: top `per_leg` from each, score = sum of 1 / (rrf_k + rank)).
+    Expects columns chunk_id, embedding, chunk_tsv and a BM25 index named <table>_bm25."""
+    cols = "chunk_id, source_path, chunk_index, chunk_to_embed, chunk_to_retrieve"
+    vec = "embedding <=> %(v)s::vector"
+    kw = f"chunk_tsv <@> to_bm25query(to_tsvector('{TS_CONFIG}', %(q)s), '{table}_bm25')"
+    sql = {
+        "vector": f"SELECT {cols}, {vec} AS score FROM {table} ORDER BY score LIMIT %(k)s",
+        "bm25":   f"SELECT {cols}, {kw} AS score FROM {table} ORDER BY score LIMIT %(k)s",
+        "hybrid": f"""
+            WITH v AS (SELECT chunk_id, RANK() OVER (ORDER BY d) AS r
+                       FROM (SELECT chunk_id, {vec} AS d FROM {table} ORDER BY d LIMIT %(n)s) x),
+                 b AS (SELECT chunk_id, RANK() OVER (ORDER BY s) AS r
+                       FROM (SELECT chunk_id, {kw} AS s FROM {table} ORDER BY s LIMIT %(n)s) y)
+            SELECT {cols}, COALESCE(1.0 / (%(c)s + v.r), 0) + COALESCE(1.0 / (%(c)s + b.r), 0) AS score
+            FROM v FULL JOIN b USING (chunk_id) JOIN {table} t USING (chunk_id)   -- only the fused candidates
+            ORDER BY score DESC, chunk_id LIMIT %(k)s""",
+    }[mode]
+    df = pg(sql, {"v": "[" + ",".join(map(str, query_vector)) + "]", "q": query_text, "k": k, "n": per_leg, "c": rrf_k})
+    df.insert(0, "mode", mode)
+    df.insert(1, "rank", range(1, len(df) + 1))
+    df["score"] = df["score"].astype(float).round(4)
+    return df

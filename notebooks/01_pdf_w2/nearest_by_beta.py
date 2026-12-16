@@ -7,7 +7,7 @@
 # MAGIC
 # MAGIC | Step | Output |
 # MAGIC |---|---|
-# MAGIC | Parse (shared with the `ga` notebook, `IF NOT EXISTS`) | `w2_parsed_raw` |
+# MAGIC | Parse (shared with the `ai_search` notebook, `IF NOT EXISTS`) | `w2_parsed_raw` |
 # MAGIC | `ai_prep_search` (LLM-powered, called once, `IF NOT EXISTS`) | `w2_prep_raw` |
 # MAGIC | Explode + embed | `w2_chunks_beta` (row tracking on) |
 # MAGIC | Vector index + search | `w2_chunks_beta_idx`, `w2_queries_beta` |

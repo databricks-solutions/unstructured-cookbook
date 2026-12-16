@@ -3,19 +3,21 @@
 A recipe book for turning any unstructured file in a Unity Catalog volume into search-ready chunks on Databricks, for RAG, agents and analytics.
 
 Each recipe covers one file type end to end: **raw file -> parse / transcribe / embed -> chunks -> index -> search**.
-Every recipe has its own folder under `notebooks/` (e.g. `notebooks/01_pdf_w2/`) with two notebooks:
+Every recipe has its own folder under `notebooks/` (e.g. `notebooks/01_pdf_w2/`) with one notebook per search layer. Each runs end to end from the files:
 
 | Notebook | Uses |
 |---|---|
-| **`ga`** | GA features only: `ai_parse_document`, custom chunking, Whisper / CLIP / CLAP serving endpoints, **Databricks AI Search** |
-| **`beta`** | Swaps in Beta features: `ai_prep_search`, `ai_transcribe`, **vector optimization on UC managed tables** (`CREATE VECTOR INDEX` + `APPROX NEAREST`) |
+| **`ai_search`** | GA features only: `ai_parse_document`, custom chunking, Whisper / CLIP / CLAP serving endpoints, **Databricks AI Search** |
+| **`nearest_by_beta`** | Swaps in Beta features: `ai_prep_search`, `ai_transcribe`, **vector optimization on UC managed tables** (`CREATE VECTOR INDEX` + `APPROX NEAREST`) |
+| **`lakebase_search`** | GA features only: the same parsing and chunking as `ai_search`, embeddings with `ai_query`, **Lakebase Search** (`lakebase_ann` vector + `lakebase_bm25` keyword indexes in Postgres; vector, BM25 and hybrid search) |
 
 
 ---
 
 ## Universal output schema
 
-Every recipe writes `<recipe>_chunks_ga` and `<recipe>_chunks_beta` with the same columns:
+Every recipe writes `<recipe>_chunks_ga` (`ai_search`), `<recipe>_chunks_beta` (`nearest_by_beta`) and `<recipe>_chunks_lakebase`
+(`lakebase_search`, then copied to Postgres) with the same columns:
 
 | Column | Description |
 |---|---|
@@ -25,13 +27,13 @@ Every recipe writes `<recipe>_chunks_ga` and `<recipe>_chunks_beta` with the sam
 | `source_path` | Volume path of the source file |
 | `chunk_index` | Position in the source (element, slide, time window, frame number) |
 | `metadata` | `MAP<STRING,STRING>`: speaker, timestamps, slide number, section, labels, license... |
-| `embedding` | `ARRAY<FLOAT>` when we compute the vectors (all Beta tables; GA audio / video) |
+| `embedding` | `ARRAY<FLOAT>` when we compute the vectors (all `_beta` and `_lakebase` tables; `_ga` audio / video) |
 
 ---
 
 ## Recipes
 
-| # | File type | `ga` notebook | `beta` notebook | Search query in the notebook |
+| # | File type | `ai_search` notebook | `nearest_by_beta` notebook | Search query in the notebook |
 |---|---|---|---|---|
 | 01 | PDF - W-2 forms | `ai_parse_document` -> 1 element = 1 chunk | `ai_prep_search` | "box 1 wages on the W-2 issued by Hall Ltd Group" |
 | 02 | PDF - research papers | `ai_parse_document` (figure descriptions) -> section-aware chunks | `ai_prep_search` | "How many tokens was LLaMA-65B trained on?" |
@@ -39,11 +41,14 @@ Every recipe writes `<recipe>_chunks_ga` and `<recipe>_chunks_beta` with the sam
 | 04 | Audio - speech | 30 s pieces -> Whisper Large v3 endpoint (timestamped chunks) | `ai_transcribe` (timestamps, speakers) -> 45 s windows + coverage check | "What are they designing in the meeting?" |
 | 05 | Audio - sounds | CLAP embeddings + zero-shot labels (200 FSD50K classes) | same, in-table index | "glass breaking" |
 | 06 | Video (MP4) | keyframes -> CLIP -> scene detection -> 1 cheap caption per scene; each frame's vector = CLIP(image) + CLIP(caption) | same, in-table index | "a chef lifting a giant salt shaker" |
-| 07 | AI Functions REST API | `ai-parse-document` -> `ai-extract` / `ai-classify` on one W-2 | `ai-decide` (Beta): yes/no, choice and score questions | n/a |
+| 07 | AI Functions REST API | `ai_functions`: `ai-parse-document` -> `ai-extract` / `ai-classify` on one W-2 | `ai_decide_beta`: `ai-decide` (Beta) yes/no, choice and score questions | n/a |
 
 Search layer: GA = one shared Databricks AI Search endpoint (`vs_endpoint` widget), Delta Sync indexes
 (managed `databricks-qwen3-embedding-0-6b` embeddings for text; self-managed vectors for CLAP / CLIP).
 Beta = vector optimization: `CREATE VECTOR INDEX` on the chunk table, queried with `APPROX NEAREST k BY SIMILARITY` in SQL.
+Lakebase = the `ai_search` chunks embedded with `ai_query` in Delta (same `databricks-qwen3-embedding-0-6b` model; CLAP / CLIP
+vectors for sound and video), bulk-loaded with `COPY` into a Postgres table with a `VECTOR(n)` and a generated `tsvector` column,
+then indexed with `lakebase_ann` and `lakebase_bm25`; hybrid search is Reciprocal Rank Fusion written in SQL (`lb_search` in `_config.py`).
 GA chunk tables are rewritten in place (`write_table` in `_config.py`): `CREATE OR REPLACE` would change the Delta table id
 and break the Delta Sync index.
 
@@ -58,11 +63,17 @@ frames), and the AI Functions themselves in 07.
 
 ```
 notebooks/
-  _config.py          # widgets (catalog, schema, vs_endpoint), model names, search helpers (%run by every recipe)
-  01_pdf_w2/            # one folder per recipe, 01..07
-    ga.py             #   GA features only
-    beta.py           #   with Beta features
-  02_pdf_research_paper/  03_pptx/  04_audio_speech/  05_audio_sounds/  06_video/  07_rest_api/
+  _config.py          # widgets (catalog, schema, vs_endpoint, lakebase_project), model names, search helpers (%run by every recipe)
+  01_pdf_w2/            # one folder per recipe, 01..06
+    ai_search.py        #   Databricks AI Search (GA features only)
+    nearest_by_beta.py  #   vector optimization + APPROX NEAREST BY (with Beta features)
+    lakebase_search.py  #   Lakebase Search (GA features only)
+  02_pdf_research_paper/
+  03_pptx/
+  04_audio_speech/
+  05_audio_sounds/
+  06_video/
+  07_rest_api/          # ai_functions.py (GA), ai_decide_beta.py (Beta)
 model_setup/
   clip_model.py       # openai/clip-vit-large-patch14 -> UC (weights bundled) -> GPU_SMALL endpoint (image | text)
   clap_model.py       # laion/clap-htsat-unfused     -> UC (weights bundled) -> GPU_SMALL endpoint (audio | text)
@@ -79,14 +90,16 @@ DATA_SOURCES.md       # where every input file came from + license
 
 ## Setup
 
-1. Workspace with Unity Catalog and serverless compute. For the `beta` notebooks, enable the previews
+1. Workspace with Unity Catalog and serverless compute. For the `nearest_by_beta` notebooks, enable the previews
    *AI Prep Search* and *AI Transcribe* (Settings -> Previews).
 2. Run `model_setup/clip_model.py` and `model_setup/clap_model.py` (serverless notebook), and `model_setup/whisper_model.py`
    (GA speech, recipe 04; not `system.ai.whisper_large_v3`, which ran on CPU when deployed in Nov 2026). All three use `GPU_SMALL`, always on (no cold start); set the `scale_to_zero` widget to `true` to save cost when idle.
 3. Load the sample data into the volumes listed in `DATA_SOURCES.md`, and copy the manifests in `data/<volume>/` into the
    matching volumes (recipe 05 reads `sound_effects/_manifest_fsd50k.json`).
-4. Run any recipe's `ga` or `beta` notebook, e.g. `notebooks/01_pdf_w2/ga` (set the `catalog`, `schema`, `vs_endpoint` widgets).
-   A recipe's two notebooks share their parse / embedding tables, so for 05 and 06 run `ga` before `beta`, not at the same time.
+4. For the `lakebase_search` notebooks: a Lakebase project (Postgres 16+) with **Settings > Lakebase Search > Enable Lakebase Search**
+   (restarts the project's computes and cannot be undone; there is no API for it). Set its name in the `lakebase_project` widget.
+5. Run any recipe notebook, e.g. `notebooks/01_pdf_w2/ai_search` (set the `catalog`, `schema`, `vs_endpoint`, `lakebase_project` widgets).
+   A recipe's notebooks share their parse / embedding tables, so for 05 and 06 run `ai_search` first, then the others one at a time.
 
 ## App
 
@@ -94,7 +107,7 @@ React + TypeScript UI served by FastAPI on Databricks Apps (app auth: the app's 
 Layout: a left catalog of recipes grouped by file type. Each recipe page has:
 - a **stage map** (Source -> Parse -> Chunk -> Embed -> Index -> Search): every stage lists the products that can do it,
   with the API linked to its docs and Beta features tagged; `+` boxes are add-ons attached to every chunk;
-- **Source** (file dropdown + large preview) with **Search** below it (always the `ga` notebook's Databricks AI Search index);
+- **Source** (file dropdown + large preview) with **Search** below it (always the `ai_search` notebook's Databricks AI Search index);
 - **Parsed output** on the right: for documents, the page image `ai_parse_document` saved with element boxes coloured by
   type; for speech the transcript; for sounds the CLAP labels; for video the scene captions;
 - a **Notebook example on GitHub** button that opens the recipe's notebook folder, linked once `COOKBOOK_GITHUB_NOTEBOOKS` is set in `webapp/backend/app.yaml`.

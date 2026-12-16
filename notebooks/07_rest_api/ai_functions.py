@@ -12,7 +12,7 @@
 # MAGIC | `ai_extract` | `POST /api/2.0/ai-functions/ai-extract` | 120/min |
 # MAGIC | `ai_classify` | `POST /api/2.0/ai-functions/ai-classify` | 1,200/min |
 # MAGIC
-# MAGIC The fourth AI Function with a REST endpoint, `ai_decide` (Beta), is in `07_rest_api/beta`. Functions without one
+# MAGIC The fourth AI Function with a REST endpoint, `ai_decide` (Beta), is in `07_rest_api/ai_decide_beta`. Functions without one
 # MAGIC (`ai_transcribe`, `ai_prep_search`, ...) are SQL only. REST limit: 100 pages / 100 MB per document (SQL allows 500 pages).
 # MAGIC Docs: [AI Functions](https://docs.databricks.com/aws/en/large-language-models/ai-functions).
 

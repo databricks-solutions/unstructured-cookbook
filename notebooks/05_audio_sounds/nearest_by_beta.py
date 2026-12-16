@@ -4,7 +4,7 @@
 # MAGIC
 # MAGIC Audio -> **CLAP** embeddings (`clap_embedding_endpoint`) -> **zero-shot labels** against the 200-class FSD50K
 # MAGIC vocabulary -> **vector optimization (Beta)** -> `APPROX NEAREST` text-to-audio search in SQL.
-# MAGIC Steps 1-2 are identical to the `ga` notebook (and share its tables); only the search layer differs.
+# MAGIC Steps 1-2 are identical to the `ai_search` notebook (and share its tables); only the search layer differs.
 # MAGIC No LLM calls: one small GPU model does labelling and search.
 # MAGIC
 # MAGIC | Step | Output |

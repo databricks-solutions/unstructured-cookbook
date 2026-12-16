@@ -20,9 +20,9 @@ The files are not included in this repository. Download them from the sources be
 
 | Volume | Produced by |
 |---|---|
-| `research_papers_images` (one JPG per page) | `notebooks/02_pdf_research_paper/ga.py` and `beta.py`, `ai_parse_document` `imageOutputPath` |
-| `pptx_images` (28 JPGs) | `notebooks/03_pptx/ga.py` and `beta.py`, `ai_parse_document` `imageOutputPath` |
-| `video_frames/Breakfas1939_512kb/` (82 JPGs) | `notebooks/06_video/ga.py` and `beta.py`, OpenCV keeps every 30th frame |
+| `research_papers_images` (one JPG per page) | `notebooks/02_pdf_research_paper/ai_search.py`, `nearest_by_beta.py` and `lakebase_search.py`, `ai_parse_document` `imageOutputPath` |
+| `pptx_images` (28 JPGs) | `notebooks/03_pptx/ai_search.py`, `nearest_by_beta.py` and `lakebase_search.py`, `ai_parse_document` `imageOutputPath` |
+| `video_frames/Breakfas1939_512kb/` (82 JPGs) | `notebooks/06_video/ai_search.py`, `nearest_by_beta.py` and `lakebase_search.py`, OpenCV keeps every 30th frame |
 
 ## Models
 

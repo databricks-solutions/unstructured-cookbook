@@ -39,8 +39,9 @@ export default function Overview() {
           <p>
             Every recipe runs <b>raw file → parse / transcribe → chunk → embed → index → search</b>. Each recipe page maps
             the Databricks products that can do each step, with the API linked to its docs; Beta features are tagged{" "}
-            <span className="tag">Beta</span>. The notebooks index with <b>Databricks AI Search</b> (<code>ga</code>) and{" "}
-            <b>vector optimization</b> (<code>beta</code>); Lakebase Search is listed as a third option. The search box on
+            <span className="tag">Beta</span>. Each recipe has three notebooks, one per search layer: <b>Databricks AI Search</b>{" "}
+            (<code>ai_search</code>), <b>vector optimization</b> (<code>nearest_by_beta</code>) and <b>Lakebase Search</b>{" "}
+            (<code>lakebase_search</code>). The search box on
             each page uses Databricks AI Search.
           </p>
         </div>

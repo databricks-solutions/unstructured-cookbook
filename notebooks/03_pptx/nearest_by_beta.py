@@ -7,7 +7,7 @@
 # MAGIC
 # MAGIC | Step | Output |
 # MAGIC |---|---|
-# MAGIC | Parse (shared with the `ga` notebook, `IF NOT EXISTS`) | `pptx_parsed_raw` |
+# MAGIC | Parse (shared with the `ai_search` notebook, `IF NOT EXISTS`) | `pptx_parsed_raw` |
 # MAGIC | `ai_prep_search` (LLM-powered, called once, `IF NOT EXISTS`) | `pptx_prep_raw` |
 # MAGIC | Explode + embed | `pptx_chunks_beta` (row tracking on) |
 # MAGIC | Vector index + search | `pptx_chunks_beta_idx`, `pptx_queries_beta` |
@@ -15,7 +15,7 @@
 # MAGIC **Preview flags** (workspace admin, Previews page): *AI Prep Search*. The vector index needs DBR 19+ / current serverless.
 # MAGIC
 # MAGIC Trade-off seen in the 2026-11-26 eval: `ai_prep_search` merged the **28 slides into 3 chunks**,
-# MAGIC so results can no longer cite a single slide. The `ga` notebook keeps 1 slide = 1 chunk.
+# MAGIC so results can no longer cite a single slide. The `ai_search` notebook keeps 1 slide = 1 chunk.
 
 # COMMAND ----------
 

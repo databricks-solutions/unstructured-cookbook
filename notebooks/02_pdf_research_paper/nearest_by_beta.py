@@ -7,7 +7,7 @@
 # MAGIC
 # MAGIC | Step | Output |
 # MAGIC |---|---|
-# MAGIC | Parse (shared with the `ga` notebook, `IF NOT EXISTS`) | `research_parsed_raw` |
+# MAGIC | Parse (shared with the `ai_search` notebook, `IF NOT EXISTS`) | `research_parsed_raw` |
 # MAGIC | `ai_prep_search` (LLM-powered, called once, `IF NOT EXISTS`) | `research_prep_raw` |
 # MAGIC | Explode + embed | `research_chunks_beta` (row tracking on) |
 # MAGIC | Vector index + search | `research_chunks_beta_idx`, `research_queries_beta` |
